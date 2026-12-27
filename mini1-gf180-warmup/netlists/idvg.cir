@@ -1,0 +1,13 @@
+GF180MCU 3.3V NMOS Id-Vg
+
+.include "/Users/rupam.nitdgp/.ciel/gf180mcuC/libs.tech/ngspice/design.ngspice"
+.lib "/Users/rupam.nitdgp/.ciel/gf180mcuC/libs.tech/ngspice/sm141064.ngspice" typical
+Vd d 0 0.05
+Vg g 0 0
+XM1 d g 0 0 nfet_03v3 W=10u L=0.28u
+.dc Vg 0 3.3 0.02
+.control
+    run
+    wrdata data/idvg.txt -i(Vd)
+.endc
+.end
