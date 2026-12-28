@@ -33,3 +33,11 @@ def vt_yfunction(Vg, Id, below=0.1, above=0.6):
     good = x > 0.05
     theta = np.median(A / Id[mask][good] - 1 / x[good])
     return Vt, A, theta, (Vg[mask], Y, slope, intercept)
+
+def vt_esr(Vg, Id):
+    """Extrapolation in the saturation region: tangent to sqrt(Id) at its
+    maximum slope, extended to sqrt(Id) = 0."""
+    s = np.sqrt(np.abs(Id))
+    ds = np.gradient(s, Vg)
+    i = np.argmax(ds)
+    return Vg[i] - s[i] / ds[i]

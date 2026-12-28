@@ -1,0 +1,11 @@
+Simple NMOS Id-Vg
+.model nmos1 nmos level=1 vto=0.7 kp=100u
+Vd d 0 0.1
+Vg g 0 0
+M1 d g 0 0 nmos1 w=10u l=1u
+.dc Vg 0 3 0.05
+.control
+    run
+    wrdata mos_simple.txt -i(Vd)
+.endc
+.end
