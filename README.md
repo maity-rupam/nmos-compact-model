@@ -5,6 +5,7 @@ ngspice and extracts the threshold voltage (Vt) with three standard methods.
 
 > All data here comes from simulation with the open GF180MCU model, not from
 > measured silicon.
+> I am planning to add more data and results along the way and make it a one source reference for new comers in the device modelling fields. I will be happy to collaborate and evolve.
 
 ## Methods
 
