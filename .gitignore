@@ -1,3 +1,7 @@
 __pycache__/
 .ipynb_checkpoints/
 *.log
+mini1-gf180-warmup/data/mm/
+mini1-gf180-warmup/data/vtl/
+.DS_Store
+.DS_Store

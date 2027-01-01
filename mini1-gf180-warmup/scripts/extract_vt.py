@@ -6,7 +6,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common"))
-from vt_methods import vt_constant_current, vt_elr, vt_yfunction, vt_esr
+from vt_methods import vt_constant_current, vt_elr, vt_yfunction, vt_esr, ss_weak_inversion
 
 p = argparse.ArgumentParser()
 p.add_argument("file")
@@ -22,12 +22,13 @@ vt_cc = vt_constant_current(Vg, Id, a.W, a.L)
 vt_e = vt_elr(Vg, Id, a.Vd)
 vt_y, A, theta, (vgf, Yf, slope, icpt) = vt_yfunction(Vg, Id)
 
-print(f"Constant current (100 nA*W/L): {vt_cc:.3f} V")
+print(f"Constant current (100 nA*W/L): {vt_cc:.4f} V")
 if a.Vd <= 0.2:
-    print(f"ELR (max gm, minus Vd/2)     : {vt_e:.3f} V")
-    print(f"Y-function                   : {vt_y:.3f} V   (theta = {theta:.3f} 1/V)")
+    print(f"ELR (max gm, minus Vd/2)     : {vt_e:.4f} V")
+    print(f"Y-function                   : {vt_y:.4f} V   (theta = {theta:.4f} 1/V)")
+    print(f"Subthreshold swing: {ss_weak_inversion(Vg, Id, a.W, a.L):.1f} mV/dec")
 else:
-    print(f"ESR (sqrt(Id) extrapolation) : {vt_esr(Vg, Id):.3f} V")
+    print(f"ESR (sqrt(Id) extrapolation) : {vt_esr(Vg, Id):.4f} V")
 
 
 # fig, ax = plt.subplots(1, 2, figsize=(10, 4))

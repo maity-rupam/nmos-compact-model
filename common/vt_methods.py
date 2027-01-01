@@ -12,6 +12,19 @@ def vt_constant_current(Vg, Id, W, L, I0=100e-9):
      y0, y1 = np.log(Id[i-1]), np.log(Id[i])
      return Vg[i - 1] + (np.log(Icrit) - y0) * (Vg[i] - Vg[i - 1]) / (y1 - y0)
 
+def ss_weak_inversion(Vg, Id, W, L, I0=100e-9):
+    """Subthreshold swing in mV/decade, from Vg at I0/1000 and I0/10 (two decades), log-interpolated in Id."""
+    Vg = np.asarray(Vg, float)
+    Id = np.abs(np.asarray(Id, float))
+    ok = Id > 0
+    Vg, logI = Vg[ok], np.log10(Id[ok])
+    logI = np.maximum.accumulate(logI)                 # keep it monotonic for interp
+    Ic = I0 * W / L                                    # constant-current level
+    lo, hi = np.log10(Ic / 1000), np.log10(Ic / 10)
+    v_lo = np.interp(lo, logI, Vg)
+    v_hi = np.interp(hi, logI, Vg)
+    return (v_hi - v_lo) / (hi - lo) * 1000            # mV/dec
+
 def vt_elr(Vg, Id, Vd):
     """Tangent at max gm, extended to Id = 0, minus Vd/2."""
     gm = np.gradient(Id, Vg)
