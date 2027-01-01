@@ -1,91 +1,70 @@
-# GF180MCU NMOS: Id-Vg simulation and threshold-voltage extraction
+# GF180MCU NMOS: Vt extraction, short-channel effects and mismatch Monte Carlo
 
-Simulates the Id-Vg curve of the open-source GF180MCU 3.3 V NMOS transistor in
-ngspice and extracts the threshold voltage (Vt) with three standard methods.
+A warm-up project that sets up a reproducible simulation and parameter-extraction flow on the GlobalFoundries GF180MCU open-source PDK. The device is the 3.3 V NMOS (`nfet_03v3`, W = 10 µm, typical corner, 27 °C).
 
-> All data here comes from simulation with the open GF180MCU model, not from
-> measured silicon.
-> I am planning to add more data and results along the way and make it a one source reference for new comers in the device modelling fields. I will be happy to collaborate and evolve.
+**What it covers**
+- Id–Vg simulation in the linear (Vd = 0.05 V) and saturation (Vd = 3.3 V) regions
+- Threshold-voltage extraction by several methods (constant current, ELR, Y-function, ESR)
+- Vt, DIBL and subthreshold swing versus channel length
+- Mismatch-only Monte Carlo analysis, with a Pelgrom plot
 
-## Methods
+**Scope.** All results are simulated from the PDK's BSIM4 compact model. They are not compared with silicon measurements, so nothing here validates the model against hardware.
 
-1. **Constant current**: Vt is the gate voltage where Id = I0 * W/L, with
-   I0 = 100 nA. The crossing is interpolated on a log scale.
-2. **ELR (extrapolation in the linear region)**: tangent to the Id-Vg curve at
-   the point of maximum gm, extended to Id = 0. Vt is the intercept minus Vd/2.
-3. **Ratio method / Y-function**: Y = Id / sqrt(gm) is a straight line in Vg.
-   Its Vg-axis intercept is Vt (no Vd/2 correction applied here), and its slope
-   gives the low-field mobility factor. The mobility degradation factor theta is
-   estimated from the points in the fitted window.
+**Tools:** ngspice 47 (netlists), Python with NumPy and Matplotlib (extraction and plots), shell scripts (sweeps), VS Code.
 
-## Result
+## Key findings
 
-Device: GF180MCU `nfet_03v3`, W = 10 um, L = 0.28 um, typical corner,
-Vd = 0.05 V, Vb = 0 V, 27 C, 20 mV gate step.
+All results are simulated from the GF180MCU `nfet_03v3` ngspice model (W = 10 µm, typical corner, 27 °C). They are not compared with silicon measurements.
 
-| Method | Vt (V) |
-|---|---|
-| Constant current (100 nA * W/L) | 0.610 |
-| ELR (max gm, minus Vd/2) | 0.628 |
-| Y-function (theta = 0.42 1/V) | 0.675 |
+- **Vt depends on the extraction method.** At L = 0.28 µm and Vd = 0.05 V, constant-current, ELR and Y-function give 0.610, 0.628 and 0.675 V, a spread of 65 mV. I learnt new methods to extract Vt. Vt values should be specified along with its method of extraction.
+- **Vt vs L.** Constant-current Vt_lin rises from 0.610 V at 0.28 µm to a peak of 0.663 V near 0.5 µm, then falls to 0.612 V at 5 µm. The Vt roll off classic case.
+- **DIBL** falls from 38.8 mV/V at 0.28 µm to 2.9 mV/V at 5 µm.
+- **Subthreshold swing is flat:** 87.5 ± 0.3 mV/dec (n ≈ 1.47) for L = 0.28 to 5 µm. SS has no length dependence in this PDK model.
+- **Mismatch follows Pelgrom scaling.** Mismatch-only Monte Carlo (N = 400 per length, four lengths) matches the PDK's formula within about 5% at each length. The fitted slope is 5.15 mV·µm against 5.05 mV·µm from the PDK.
 
-The methods define Vt differently, so a spread of tens of millivolts is expected.
-The Y-function value depends on its fitting window and on whether Vd/2 is
-subtracted; both choices are stated above.
+## Setup and how to reproduce
 
-## Setup (macOS)
+### Requirements
+- ngspice 47 (run in batch mode, `ngspice -b`)
+- GF180MCU open PDK, installed with `ciel`: `<PDK version / commit: fill in>`
+- Python 3 with NumPy and Matplotlib (`pip install -r requirements.txt`)
+- macOS or Linux shell (the sweep scripts use `bash`, `sed` and `awk`)
 
-```bash
-brew install ngspice python
-python3 -m venv ~/venv-devmodel
-source ~/venv-devmodel/bin/activate
-pip install -r requirements.txt
+### PDK path
+The netlists include the PDK model files by absolute path:
 
-# open GF180MCU PDK (installed outside this repository, under ~/.ciel)
-ciel enable --pdk gf180mcu 7b70722e33c03fcb5dabcf4d479fb0822d9251c9
-```
+    /Users/<user>/.ciel/gf180mcuC/libs.tech/ngspice/design.ngspice
+    /Users/<user>/.ciel/gf180mcuC/libs.tech/ngspice/sm141064.ngspice   (section: typical)
 
-The PDK is not included in this repository. The netlist loads it from
-`~/.ciel/gf180mcuC/libs.tech/ngspice/`.
+Edit these two lines in each netlist to match your install. Each netlist loads the `typical` section only. The `fets_mm` section is already included by it, and adding it again gives a redefinition error.
 
-Note: the plain `nfet_03v3` subcircuit is defined in the `fets_mm` section of
-`sm141064.ngspice`, so the netlist loads both the `typical` and `fets_mm`
-sections.
+### Run order (from `mini1-gf180-warmup/`)
+1. **Id–Vg and Vt.** Simulate `netlists/L0p28_lin.cir`, `L0p28_sat.cir`, `L_1_lin.cir`, `L_1_sat.cir`, then extract with `python scripts/extract_vt.py <data file> --W 10e-6 --L <L> --Vd <Vd>`.
+2. **Vt, DIBL and SS vs L.** `./scripts/vt_vs_L.sh`, then `python scripts/plot_vt_vs_L.py`.
+3. **Mismatch Monte Carlo.** The loops in `netlists/monte_carlo/` run 400 samples per length. See the Monte Carlo section for the commands.
+4. **Pelgrom and histogram plots.** `python scripts/plot_pelgrom.py` and `python scripts/plot_mc.py`.
 
-## Layout
+## Vt extraction methods
 
-```
-common/vt_methods.py                  the three Vt extraction functions
-mini1-gf180-warmup/
-  netlists/idvg.cir                   ngspice netlist
-  scripts/plot_idvg.py                plots the Id-Vg curve
-  scripts/extract_vt.py               extracts Vt and prints the table
-  data/                               simulation output (not tracked)
-  results/                            plots (not tracked)
-```
+Four methods were compared. The constant-current value is the reference used elsewhere in this README.
 
-## Run
+| Method | Region | Definition |
+|---|---|---|
+| Constant current | linear, saturation | Vg at Id = I0·W/L, with I0 = 100 nA |
+| ELR | linear | x-intercept of the tangent at max gm, minus Vd/2 |
+| Y-function | linear | Vt from a linear fit of Y = Id/√gm, which removes mobility degradation |
+| ESR | saturation | x-intercept of the tangent to √Id at its steepest point |
 
-```bash
-cd mini1-gf180-warmup
-ngspice -b netlists/idvg.cir                  # writes data/idvg.txt
-python scripts/plot_idvg.py                   # writes results/idvg.png
-python scripts/extract_vt.py data/idvg.txt --W 10e-6 --L 0.28e-6 --Vd 0.05
-```
+DIBL = (Vt,lin − Vt,sat) / (Vd,sat − Vd,lin), with Vd = 0.05 V and 3.3 V, and SS = dVg/dlog10(Id) in weak inversion.
 
-`ngspice -b` runs in batch mode, so no X11 display is needed.
+| L (µm) | Region | Constant current (V) | ELR / ESR (V) | Y-function (V) |
+|---|---|---|---|---|
+| 0.28 | linear | 0.610 | 0.628 | 0.675 |
+| 0.28 | saturation | 0.484 | 0.484 | n/a |
+| 1.0 | linear | 0.6445 | 0.672 | 0.714 |
+| 1.0 | saturation | 0.626 | 0.637 | n/a |
 
-## Limitations
+The extrapolation methods depend on mobility degradation and series resistance, so they differ from the constant-current value by up to 65 mV at 0.28 µm. A Vt is only meaningful with its method stated.
 
-- The GF180MCU open PDK is an experimental preview of a 180 nm bulk process.
-  It is used here to build and test the extraction flow, not as a production
-  model.
-- Results are from a simulation model, not from hardware.
+![Vt extraction methods](results/vt_methods.png)
 
-## References
-
-- G. Ghibaudo, "New method for the extraction of MOSFET parameters,"
-  Electronics Letters, 24(9), 543-545, 1988.
-- A. Ortiz-Conde et al., "A review of recent MOSFET threshold voltage
-  extraction methods," Microelectronics Reliability, 2002.
-- GF180MCU open source PDK, github.com/google/gf180mcu-pdk.
